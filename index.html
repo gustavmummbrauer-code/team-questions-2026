@@ -191,7 +191,7 @@ const CONFIG = {
     { id: "q1", text: "Who always has one more question after saying \u201cno more questions\u201d?" },
     { id: "q4", text: "Best emoji or GIF usage" },
     { id: "q9", text: "Who has been first to join the most meetings?" },
-    { id: "q2", text: "Best-looking person on the team", rigged: "self", note: "A five-way tie. Very suspicious." },
+    { id: "q2", text: "Who is everyone's favourite person on the team?", rigged: "self", note: "A five-way tie. Very suspicious." },
     { id: "q3", text: "Who has used the word \u201ccopy\u201d in more than 500 messages this year?" },
     { id: "q11", text: "Most meetings attended this year" },
     { id: "q12", text: "Who is most likely to say \u201cCan everyone see my screen?\u201d" },
@@ -313,8 +313,16 @@ async function go(q, phase) {
 }
 
 /* ---------- Rigged questions ---------- */
+// On a "self" question, the first escape or pop reveals this hint; it stays until the screen changes.
+function selfHint() {
+  const q = QS[S.q], hint = $("hint");
+  if (!q || q.rigged !== "self") return false;
+  if (hint) hint.textContent = "Looks like you can only vote for yourself.";
+  return true;
+}
 function pop(btn) {
   btn.classList.add("popped"); btn.disabled = true;
+  if (selfHint()) return;
   const left = document.querySelectorAll(".names .name:not(.popped)").length;
   const hint = $("hint");
   if (hint) hint.textContent = left <= 1 ? "Looks like there is only one right answer." : "That name got away. Try another.";
@@ -333,6 +341,7 @@ function evade(btn, cx, cy) {
     if (d > bestD) { bestD = d; best = [left - home.left, top - home.top]; }
   }
   btn.style.transform = "translate(" + best[0].toFixed(0) + "px," + best[1].toFixed(0) + "px)";
+  selfHint();
 }
 addEventListener("pointermove", e => {
   if (e.pointerType !== "mouse") return;
