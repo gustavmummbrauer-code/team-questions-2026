@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Team questions 2026</title>
+<meta name="claude:search" content="A live voting game for a year-end team meeting. Each person picks their name, votes for a teammate on each fun question, and the host reveals the results after every question with a bar chart and confetti. Some questions are rigged so the wrong names run from the cursor or pop away. Plum, magenta and teal look, also known as a team superlatives poll.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=DM+Sans:wght@400;500;700&display=swap">
+<style>
+/* Layout idea: one centred column, one question per screen, host controls pinned to the bottom. Single theme by choice, in the brand plum, magenta and teal. */
+:root{
+  --bg:#4D1646; --deep:#3a1035; --surface:#9C388D; --line:rgba(209,211,212,.35);
+  --ink:#ffffff; --muted:#D1D3D4; --grey:#6D6E71;
+  --gold:#5AC8C8; --pop:#5AC8C8; --mint:#5AC8C8; --on-accent:#4D1646;
+  --display:"Bricolage Grotesque","Trebuchet MS",system-ui,sans-serif;
+  --body:"DM Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:17px;line-height:1.45;overflow-x:hidden;
+  background-image:radial-gradient(circle at 50% -10%,rgba(156,56,141,.55) 0,transparent 55%)}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+h1{font-family:var(--display);font-weight:800;font-size:clamp(1.7rem,6.5vw,2.6rem);line-height:1.1;margin:0;text-wrap:balance}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 16px;max-width:640px;margin:0 auto}
+.brand{font-family:var(--display);font-weight:600;letter-spacing:.02em;color:var(--gold)}
+.who{background:none;border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:.85rem;color:var(--muted)}
+.strip{max-width:608px;margin:0 16px 8px;padding:8px 12px;border-radius:10px;font-size:.85rem}
+@media (min-width:640px){.strip{margin:0 auto 8px}}
+.demo{background:var(--deep);border:1px dashed var(--line);color:var(--muted)}
+.offline{background:var(--grey);color:#fff}
+</style>
+<header class="top">
+  <div class="brand">★ Team Questions 2026</div>
+  <button id="who" class="who" type="button" hidden></button>
+</header>
+<div id="demo" class="strip demo" hidden>Demo mode: votes stay on this device. Pick Gustav to get the host controls.</div>
+<div id="offline" class="strip offline" hidden>Can't reach the votes right now. Trying again.</div>
+
+<style>
+main{max-width:640px;margin:0 auto;padding:18px 16px 130px;display:flex;flex-direction:column;gap:18px}
+.eyebrow{margin:0;color:var(--pop);font-weight:700;font-size:.8rem;letter-spacing:.12em;text-transform:uppercase}
+.lede{margin:0;color:var(--muted)}
+.names{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:6px}
+.name{position:relative;z-index:2;width:100%;background:var(--surface);border:2px solid transparent;border-radius:16px;padding:20px 10px;font-family:var(--display);font-weight:600;font-size:1.15rem;
+  transition:transform .28s cubic-bezier(.3,1.6,.5,1),opacity .25s,border-color .15s,background .15s}
+.names>:last-child:nth-child(odd){grid-column:1/-1}
+.slot{display:block}
+.name[data-wrong]{z-index:1;transition:transform .16s ease-out,opacity .25s}
+.name:hover{border-color:var(--gold)}
+.name.sel{background:var(--gold);border-color:var(--gold);color:var(--on-accent)}
+.name.popped{transform:scale(0) rotate(40deg)!important;opacity:0;pointer-events:none}
+.status{margin:0;color:var(--muted);font-size:.95rem;min-height:1.4em}
+.hint{margin:0;color:var(--ink);font-weight:500;min-height:1.4em}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}
+.chip{border:1px solid var(--line);border-radius:999px;padding:6px 12px;color:var(--muted);font-size:.9rem}
+.chip.in{border-color:var(--mint);color:var(--mint)}
+</style>
+<main id="stage"><p class="lede">Setting the stage…</p></main>
+
+<style>
+.banner{background:var(--deep);border:2px solid var(--gold);border-radius:16px;padding:14px 16px}
+.banner small{display:block;color:var(--gold);font-weight:700;font-size:.78rem;letter-spacing:.12em;text-transform:uppercase}
+.banner strong{font-family:var(--display);font-weight:800;font-size:1.6rem;line-height:1.15}
+.bars{display:flex;flex-direction:column;gap:10px;margin:0;padding:0;list-style:none}
+.bar{display:grid;grid-template-columns:7.2em 1fr auto;align-items:center;gap:10px}
+.bar .track{height:22px;border-radius:6px;background:var(--deep);overflow:hidden}
+.bar .fill{height:100%;border-radius:6px;background:var(--grey);transition:width .6s ease}
+.bar.win .fill{background:var(--gold)}
+.bar.win .who-name{color:var(--gold);font-weight:700}
+.bar .n{min-width:1.6em;text-align:right;font-variant-numeric:tabular-nums;font-weight:700}
+.recap{display:flex;flex-direction:column;gap:12px;margin:0;padding:0;list-style:none}
+.recap li{border-bottom:1px solid var(--line);padding-bottom:12px}
+.recap q{display:block;quotes:none;color:var(--muted);font-size:.9rem}
+.recap b{font-family:var(--display);font-size:1.15rem;color:var(--gold)}
+.finale{text-align:center;align-items:center;padding-top:5vh}
+.finale .year{font-family:var(--display);font-weight:800;font-size:clamp(4.5rem,24vw,9rem);line-height:.9;color:var(--gold);margin:0}
+.finale .lede{max-width:30em;color:var(--ink);font-size:1.1rem}
+.finale .chips{justify-content:center}
+.hostbar{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--deep);border-top:1px solid var(--line);padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));
+  display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+.hostbar button{border:0;border-radius:12px;padding:14px 18px;font-weight:700;background:var(--gold);color:var(--on-accent);flex:1 1 220px;max-width:400px}
+.hostbar button.quiet{background:none;border:1px solid var(--line);color:var(--muted);font-weight:500}
+#confetti{z-index:6;position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+</style>
+<div id="hostbar" class="hostbar" hidden></div>
+<canvas id="confetti" aria-hidden="true"></canvas>
+
+<script src="config.js"></script>
+<script>
+/* ---------- Everything you might want to change lives in CONFIG ---------- */
+const CONFIG = {
+  team: ["Clark", "Magnus", "Ariel", "Gustav", "Tammy-Jade"],
+  host: "Gustav",
+  // Leave both empty for demo mode. Fill both in to share votes between everyone.
+  // These two come from config.js, which sits next to this page.
+  supabaseUrl: (window.TEAM_QUESTIONS_DB || {}).url || "",
+  supabaseKey: (window.TEAM_QUESTIONS_DB || {}).key || "",
+  // rigged: "self" = only your own name works. rigged: "<name>" = only that name works.
+  questions: [
+    { id: "q1", text: "Who always has one more question after saying \u201cno more questions\u201d?" },
+    { id: "q4", text: "Best emoji or GIF usage" },
+    { id: "q9", text: "Who has been first to join the most meetings?" },
+    { id: "q2", text: "Best-looking person on the team", rigged: "self", note: "A five-way tie. Very suspicious." },
+    { id: "q3", text: "Who has used the word \u201ccopy\u201d in more than 500 messages this year?" },
+    { id: "q11", text: "Most meetings attended this year" },
+    { id: "q12", text: "Who is most likely to say \u201cCan everyone see my screen?\u201d" },
+    { id: "q13", text: "Best style across the team" },
+    { id: "q5", text: "Who is most likely to have used the word \u201cPerfect\u201d over 350 times this year?" },
+    { id: "q6", text: "Best meeting background or camera presence" },
+    { id: "q8", text: "Who has responded with almost 1,000 messages in the #design channel?" },
+    { id: "q10", text: "Most emoji reactions without typing a word" },
+    { id: "q7", text: "Who is the team hero of 2026?", rigged: "Tammy-Jade", note: "Unanimous. Thank you, Tammy-Jade." }
+  ]
+};
+
+const TEAM = CONFIG.team, QS = CONFIG.questions;
+const LIVE = !!(CONFIG.supabaseUrl && CONFIG.supabaseKey);
+const $ = id => document.getElementById(id);
+
+function h(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const k in attrs || {}) {
+    const v = attrs[k];
+    if (k === "class") e.className = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (v === true) e.setAttribute(k, "");
+    else if (v !== false && v != null) e.setAttribute(k, v);
+  }
+  for (const kid of kids.flat()) {
+    if (kid == null || kid === false) continue;
+    e.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
+  }
+  return e;
+}
+
+const ls = {
+  get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+};
+const blank = () => ({ q: -1, phase: "lobby", votes: {} });
+
+/* ---------- Where the votes live ---------- */
+const demoStore = (() => {
+  const KEY = "team-awards-2026-demo";
+  let mem = blank();
+  const read = () => { const raw = ls.get(KEY); if (raw) { try { mem = JSON.parse(raw); } catch (e) {} } return mem; };
+  const write = () => ls.set(KEY, JSON.stringify(mem));
+  return {
+    async load() { return JSON.parse(JSON.stringify(read())); },
+    async vote(qid, voter, choice) { read(); (mem.votes[qid] = mem.votes[qid] || {})[voter] = choice; write(); },
+    async stage(q, phase) { read(); mem.q = q; mem.phase = phase; write(); },
+    async reset() { mem = blank(); write(); }
+  };
+})();
+
+const liveStore = (() => {
+  const base = CONFIG.supabaseUrl.replace(/\/$/, "") + "/rest/v1/";
+  const hdr = { apikey: CONFIG.supabaseKey, Authorization: "Bearer " + CONFIG.supabaseKey, "Content-Type": "application/json" };
+  const call = async (path, opt = {}) => {
+    const r = await fetch(base + path, { ...opt, headers: { ...hdr, ...(opt.headers || {}) } });
+    if (!r.ok) throw new Error("Database answered " + r.status);
+    return r.json().catch(() => null);
+  };
+  const quiet = { Prefer: "return=minimal" };
+  return {
+    async load() {
+      const [s, v] = await Promise.all([
+        call("awards_state?id=eq.1&select=q,phase"),
+        call("awards_votes?select=question_id,voter,choice")
+      ]);
+      const st = blank();
+      if (s && s[0]) { st.q = s[0].q; st.phase = s[0].phase; }
+      for (const r of v || []) (st.votes[r.question_id] = st.votes[r.question_id] || {})[r.voter] = r.choice;
+      return st;
+    },
+    vote(qid, voter, choice) {
+      return call("awards_votes?on_conflict=question_id,voter", {
+        method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+        body: JSON.stringify({ question_id: qid, voter, choice })
+      });
+    },
+    stage(q, phase) { return call("awards_state?id=eq.1", { method: "PATCH", headers: quiet, body: JSON.stringify({ q, phase }) }); },
+    async reset() {
+      await call("awards_votes?question_id=not.is.null", { method: "DELETE", headers: quiet });
+      await call("awards_state?id=eq.1", { method: "PATCH", headers: quiet, body: JSON.stringify({ q: -1, phase: "lobby" }) });
+    }
+  };
+})();
+const store = LIVE ? liveStore : demoStore;
+
+/* ---------- State ---------- */
+const ME_KEY = "team-awards-2026-me";
+let me = ls.get(ME_KEY); if (!TEAM.includes(me)) me = null;
+let S = blank(), viewKey = "", offline = false, resultSig = "", armedReset = false;
+
+const isHost = () => me === CONFIG.host;
+const votesFor = qid => { const o = S.votes[qid] || {}, out = {}; for (const v of TEAM) if (TEAM.includes(o[v])) out[v] = o[v]; return out; };
+const allowedFor = (q, who) => q.rigged ? (q.rigged === "self" ? who : q.rigged) : null;
+const listNames = a => a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " & " + a[a.length - 1];
+
+function tally(qid) {
+  const v = votesFor(qid), counts = {};
+  TEAM.forEach(n => counts[n] = 0);
+  for (const k in v) counts[v[k]]++;
+  const max = Math.max(...Object.values(counts));
+  return { counts, max, winners: max > 0 ? TEAM.filter(n => counts[n] === max) : [], total: Object.keys(v).length };
+}
+function winnerLine(t) {
+  if (!t.winners.length) return ["No votes", "Nobody voted on this one"];
+  if (t.winners.length === TEAM.length) return ["Everyone wins", "A " + TEAM.length + "-way tie"];
+  return [t.winners.length > 1 ? "Co-winners" : "Winner", listNames(t.winners)];
+}
+
+async function cast(qid, choice) {
+  (S.votes[qid] = S.votes[qid] || {})[me] = choice;
+  render();
+  try { await store.vote(qid, me, choice); } catch (e) { offline = true; render(); }
+}
+async function go(q, phase) {
+  S.q = q; S.phase = phase; render();
+  try { await store.stage(q, phase); } catch (e) { offline = true; render(); }
+}
+
+/* ---------- Rigged questions ---------- */
+function pop(btn) {
+  btn.classList.add("popped"); btn.disabled = true;
+  const left = document.querySelectorAll(".names .name:not(.popped)").length;
+  const hint = $("hint");
+  if (hint) hint.textContent = left <= 1 ? "Looks like there is only one right answer." : "That name got away. Try another.";
+}
+// Wrong names keep running from the mouse and can never be chosen.
+function evade(btn, cx, cy) {
+  const now = performance.now();
+  if (btn._t && now - btn._t < 90) return;
+  btn._t = now;
+  const home = btn.parentElement.getBoundingClientRect(), w = home.width, ht = home.height;
+  let best = [0, 0], bestD = -1;
+  for (let i = 0; i < 24; i++) {
+    const left = Math.min(Math.max(home.left + (Math.random() * 2 - 1) * 240, 8), Math.max(8, innerWidth - w - 8));
+    const top = Math.min(Math.max(home.top + (Math.random() * 2 - 1) * 220, 64), Math.max(64, innerHeight - ht - 96));
+    const d = Math.hypot(left + w / 2 - cx, top + ht / 2 - cy);
+    if (d > bestD) { bestD = d; best = [left - home.left, top - home.top]; }
+  }
+  btn.style.transform = "translate(" + best[0].toFixed(0) + "px," + best[1].toFixed(0) + "px)";
+}
+addEventListener("pointermove", e => {
+  if (e.pointerType !== "mouse") return;
+  document.querySelectorAll(".name[data-wrong]:not(.popped)").forEach(b => {
+    const r = b.getBoundingClientRect(), pad = 36;
+    if (e.clientX > r.left - pad && e.clientX < r.right + pad && e.clientY > r.top - pad && e.clientY < r.bottom + pad) evade(b, e.clientX, e.clientY);
+  });
+});
+
+/* ---------- Screens ---------- */
+function build() {
+  const stage = $("stage"), bar = $("hostbar");
+  armedReset = false; resultSig = ""; stage.className = "";
+  bar.replaceChildren(); bar.hidden = true;
+
+  if (!me) {
+    stage.replaceChildren(
+      h("p", { class: "eyebrow" }, "Welcome"),
+      h("h1", {}, "Who are you?"),
+      h("p", { class: "lede" }, "Tap your name to join the show."),
+      h("div", { class: "names" }, TEAM.map(n => h("button", { class: "name", type: "button", onclick: () => {
+        me = n; ls.set(ME_KEY, n);
+        (S.votes._join = S.votes._join || {})[n] = n;
+        store.vote("_join", n, n).catch(() => {});
+        render();
+      } }, n)))
+    );
+    return;
+  }
+
+  if (S.phase === "lobby" || !QS[S.q] && S.phase !== "end" && S.phase !== "finale") {
+    stage.replaceChildren(
+      h("p", { class: "eyebrow" }, "Doors open"),
+      h("h1", {}, "The show starts soon"),
+      h("p", { class: "lede" }, isHost() ? "Open the first question when everyone is in the room." : "Waiting for " + CONFIG.host + " to open the first question."),
+      h("ul", { class: "chips", id: "chips" })
+    );
+    if (isHost()) { bar.hidden = false; bar.append(h("button", { type: "button", onclick: () => go(0, "voting") }, "Open the first question")); }
+    return;
+  }
+
+  if (S.phase === "end") {
+    const openQs = QS.filter(q => !q.rigged), totals = {};
+    TEAM.forEach(n => totals[n] = 0);
+    openQs.forEach(q => { const c = tally(q.id).counts; TEAM.forEach(n => totals[n] += c[n]); });
+    const ranked = TEAM.slice().sort((a, b) => totals[b] - totals[a]), top = totals[ranked[0]];
+    stage.replaceChildren(
+      h("p", { class: "eyebrow" }, "That's a wrap"),
+      h("h1", {}, "The 2026 results"),
+      h("p", { class: "lede" }, "Total votes each person received across the " + openQs.length + " open questions."),
+      h("ul", { class: "bars" }, ranked.map(n => h("li", { class: "bar" + (totals[n] === top && top ? " win" : "") },
+        h("span", { class: "who-name" }, n),
+        h("span", { class: "track" }, h("span", { class: "fill", style: "display:block;width:" + (top ? Math.round(totals[n] / top * 100) : 0) + "%" })),
+        h("span", { class: "n" }, totals[n])
+      ))),
+      h("p", { class: "eyebrow" }, "Question by question"),
+      h("ul", { class: "recap" }, QS.map(q => h("li", {}, h("q", {}, q.text), h("b", {}, winnerLine(tally(q.id))[1]))))
+    );
+    if (isHost()) { bar.hidden = false; bar.append(h("button", { type: "button", onclick: () => go(S.q, "finale") }, "One last thing")); }
+    return;
+  }
+
+  if (S.phase === "finale") {
+    stage.className = "finale";
+    stage.replaceChildren(
+      h("p", { class: "eyebrow" }, "Thank you, team"),
+      h("h1", {}, "Thank you for being part of the best team at Wise Pelican"),
+      h("p", { class: "lede" }, "We reached some great milestones together this year. We hope it inspires and motivates each one of us to grow and reach even higher in"),
+      h("p", { class: "year" }, "2027"),
+      h("ul", { class: "chips" }, TEAM.map(n => h("li", { class: "chip in" }, n))),
+      h("p", { class: "lede" }, "Happy holidays. See you next year.")
+    );
+    if (isHost()) { bar.hidden = false; bar.append(h("button", { class: "quiet", type: "button", onclick: async e => {
+      if (!armedReset) { armedReset = true; e.currentTarget.textContent = "Tap again to clear every vote"; return; }
+      S = blank(); render();
+      try { await store.reset(); } catch (err) { offline = true; render(); }
+    } }, "Start over")); }
+    confetti(15000);
+    return;
+  }
+
+  const q = QS[S.q], eyebrow = "Question " + (S.q + 1) + " of " + QS.length;
+
+  if (S.phase === "voting") {
+    const allowed = allowedFor(q, me);
+    stage.replaceChildren(
+      h("p", { class: "eyebrow" }, eyebrow),
+      h("h1", {}, q.text),
+      h("div", { class: "names" }, TEAM.map(n => {
+        const wrong = allowed && n !== allowed;
+        return h("span", { class: "slot" }, h("button", { class: "name", type: "button", "data-name": n, "data-wrong": wrong ? true : null,
+          onclick: e => {
+            if (!wrong) return cast(q.id, n);
+            if (e.pointerType === "mouse") { e.currentTarget._t = 0; evade(e.currentTarget, e.clientX, e.clientY); }
+            else pop(e.currentTarget);
+          }
+        }, n));
+      })),
+      h("p", { class: "hint", id: "hint", "aria-live": "polite" }),
+      h("p", { class: "status", id: "status" })
+    );
+    if (isHost()) {
+      bar.hidden = false;
+      bar.append(h("button", { type: "button", id: "revealBtn", onclick: () => go(S.q, "results") }, "Show the results"));
+      if (!LIVE) bar.append(h("button", { class: "quiet", type: "button", onclick: () => {
+        TEAM.filter(n => n !== me && !votesFor(q.id)[n]).forEach(n => {
+          const pick = allowedFor(q, n) || TEAM[Math.random() * TEAM.length | 0];
+          (S.votes[q.id] = S.votes[q.id] || {})[n] = pick; store.vote(q.id, n, pick);
+        });
+        render();
+      } }, "Demo: add the other votes"));
+    }
+    return;
+  }
+
+  // results
+  stage.replaceChildren(
+    h("p", { class: "eyebrow" }, eyebrow + " \u00b7 Results"),
+    h("h1", {}, q.text),
+    h("div", { class: "banner", id: "banner" }),
+    h("ul", { class: "bars", id: "bars" }),
+    q.note ? h("p", { class: "lede" }, q.note) : null
+  );
+  if (isHost()) {
+    bar.hidden = false;
+    const last = S.q >= QS.length - 1;
+    bar.append(h("button", { type: "button", onclick: () => last ? go(S.q, "end") : go(S.q + 1, "voting") }, last ? "Finish the show" : "Next question"));
+  }
+  if (tally(q.id).total) confetti();
+}
+
+function patch() {
+  const who = $("who");
+  who.hidden = !me;
+  if (me) who.textContent = "You're " + me + " \u00b7 Switch";
+
+  const chips = $("chips");
+  if (chips) {
+    const joined = votesFor("_join");
+    chips.replaceChildren(...TEAM.map(n => h("li", { class: "chip" + (joined[n] ? " in" : "") }, n + (joined[n] ? " is here" : ""))));
+  }
+
+  const q = QS[S.q];
+  if (!me || !q) return;
+
+  if (S.phase === "voting" && $("status")) {
+    const v = votesFor(q.id), mine = v[me], n = Object.keys(v).length;
+    document.querySelectorAll(".names .name").forEach(b => b.classList.toggle("sel", b.dataset.name === mine));
+    $("status").textContent = n + " of " + TEAM.length + " votes in" + (mine ? ". Yours is in. Tap another name to change it." : ".");
+    const rb = $("revealBtn");
+    if (rb) rb.textContent = "Show the results (" + n + " of " + TEAM.length + " voted)";
+  }
+
+  if (S.phase === "results" && $("bars")) {
+    const t = tally(q.id), sig = JSON.stringify(t.counts);
+    if (sig === resultSig) return;
+    resultSig = sig;
+    const [label, names] = winnerLine(t);
+    $("banner").replaceChildren(h("small", {}, label), h("strong", {}, names));
+    $("bars").replaceChildren(...TEAM.map(n => h("li", { class: "bar" + (t.winners.includes(n) ? " win" : "") },
+      h("span", { class: "who-name" }, n),
+      h("span", { class: "track" }, h("span", { class: "fill", style: "display:block;width:" + (t.max ? Math.round(t.counts[n] / t.max * 100) : 0) + "%" })),
+      h("span", { class: "n" }, t.counts[n])
+    )));
+  }
+}
+
+function render() {
+  $("offline").hidden = !offline;
+  const key = [me || "", S.phase, S.q].join("|");
+  if (key !== viewKey) { viewKey = key; build(); }
+  patch();
+}
+
+/* ---------- Confetti ---------- */
+let confettiRun = 0;
+function confetti(ms = 3200) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const run = ++confettiRun;
+  const c = $("confetti"), ctx = c.getContext("2d");
+  const W = c.width = innerWidth, H = c.height = innerHeight;
+  const cols = ["#5AC8C8", "#9C388D", "#D1D3D4", "#ffffff"];
+  const P = Array.from({ length: 120 }, () => ({ x: Math.random() * W, y: -20 - Math.random() * H * .6, vx: (Math.random() - .5) * 3, vy: 2 + Math.random() * 4, s: 5 + Math.random() * 6, r: Math.random() * 6, c: cols[Math.random() * 4 | 0] }));
+  const t0 = performance.now();
+  (function frame(t) {
+    if (run !== confettiRun) return;
+    ctx.clearRect(0, 0, W, H);
+    const refill = t - t0 < ms - 2500;
+    for (const p of P) {
+      p.x += p.vx; p.y += p.vy; p.r += .1;
+      if (refill && p.y > H + 20) { p.y = -20; p.x = Math.random() * W; }
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.fillStyle = p.c; ctx.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); ctx.restore();
+    }
+    if (t - t0 < ms) requestAnimationFrame(frame); else ctx.clearRect(0, 0, W, H);
+  })(t0);
+}
+
+/* ---------- Go ---------- */
+$("demo").hidden = LIVE;
+$("who").addEventListener("click", () => { me = null; render(); });
+let busy = false;
+async function tick() {
+  if (busy) return; busy = true;
+  try { S = await store.load(); offline = false; } catch (e) { offline = true; }
+  busy = false; render();
+}
+tick();
+setInterval(tick, LIVE ? 1500 : 1000);
+</script>
+</body>
+</html>
