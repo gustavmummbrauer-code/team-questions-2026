@@ -345,6 +345,7 @@ addEventListener("pointermove", e => {
 /* ---------- Backdrop scenes: one per question ---------- */
 const PLUM = "#4D1646", MAG = "#9C388D", TEAL = "#5AC8C8", SILVER = "#D1D3D4", WHITE = "#ffffff";
 const SCENES = {
+  calm:   { fx: "none" },  /* results screens: plain, still background */
   lobby:  { fx: "glow",    glyphs: ["\u2605", "\u2726", "\u2727"], move: "twinkle", n: 18, cols: [TEAL, WHITE, SILVER], size: [.8, 2], op: [.35, .75] },
   q1:     { fx: "rings",   glyphs: ["?", "?", "??", "?!", "\u2026?"], move: "rise", n: 18, cols: [TEAL, WHITE, SILVER], size: [1.5, 5], op: [.12, .35], dur: [12, 22] },
   q4:     { fx: "glow",    glyphs: ["\uD83D\uDE02", "\uD83D\uDD25", "\uD83D\uDC40", "\uD83D\uDE4C", "\uD83D\uDCAF", "\u2728", "GIF", "\uD83E\uDD79", "\uD83C\uDF89"], move: "rise", n: 20, cols: [TEAL, WHITE], size: [1.4, 3.2], op: [.35, .6], dur: [11, 20] },
@@ -404,7 +405,8 @@ function build() {
   const stage = $("stage"), bar = $("hostbar");
   armedReset = false; resultSig = ""; stage.className = "";
   setScene(!me || S.phase === "lobby" || (!QS[S.q] && S.phase !== "end" && S.phase !== "finale") ? "lobby"
-    : (S.phase === "end" || S.phase === "finale") ? S.phase : QS[S.q].id);
+    : (S.phase === "results" || S.phase === "end") ? "calm"
+    : S.phase === "finale" ? "finale" : QS[S.q].id);
   bar.replaceChildren(); bar.hidden = true;
 
   if (!me) {
