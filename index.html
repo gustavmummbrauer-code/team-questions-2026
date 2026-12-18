@@ -372,7 +372,7 @@ function build() {
     h("h1", {}, q.text),
     h("div", { class: "banner", id: "banner" }),
     h("ul", { class: "bars", id: "bars" }),
-    q.note ? h("p", { class: "lede" }, q.note) : null
+    ...(q.note ? [h("p", { class: "lede" }, q.note)] : [])
   );
   if (isHost()) {
     bar.hidden = false;
