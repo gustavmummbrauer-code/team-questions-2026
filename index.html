@@ -248,7 +248,8 @@ const liveStore = (() => {
   const base = CONFIG.supabaseUrl.replace(/\/$/, "") + "/rest/v1/";
   const hdr = { apikey: CONFIG.supabaseKey, Authorization: "Bearer " + CONFIG.supabaseKey, "Content-Type": "application/json" };
   const call = async (path, opt = {}) => {
-    const r = await fetch(base + path, { ...opt, headers: { ...hdr, ...(opt.headers || {}) } });
+    const signal = typeof AbortSignal !== "undefined" && AbortSignal.timeout ? AbortSignal.timeout(8000) : undefined;
+    const r = await fetch(base + path, { ...opt, signal, headers: { ...hdr, ...(opt.headers || {}) } });
     if (!r.ok) throw new Error("Database answered " + r.status);
     return r.json().catch(() => null);
   };
@@ -302,14 +303,22 @@ function winnerLine(t) {
   return [t.winners.length > 1 ? "Co-winners" : "Winner", listNames(t.winners)];
 }
 
+// Every write bumps `epoch`. A poll that started before a write finished is stale and is thrown away,
+// so the screen never jumps back to the previous step after the host moves on.
+let pending = 0, epoch = 0;
+async function save(fn) {
+  pending++; epoch++;
+  try { await fn(); } catch (e) { offline = true; render(); }
+  finally { pending--; epoch++; }
+}
 async function cast(qid, choice) {
   (S.votes[qid] = S.votes[qid] || {})[me] = choice;
   render();
-  try { await store.vote(qid, me, choice); } catch (e) { offline = true; render(); }
+  await save(() => store.vote(qid, me, choice));
 }
 async function go(q, phase) {
   S.q = q; S.phase = phase; render();
-  try { await store.stage(q, phase); } catch (e) { offline = true; render(); }
+  await save(() => store.stage(q, phase));
 }
 
 /* ---------- Rigged questions ---------- */
@@ -426,7 +435,7 @@ function build() {
       h("div", { class: "names" }, TEAM.map(n => h("button", { class: "name", type: "button", onclick: () => {
         me = n; ls.set(ME_KEY, n);
         (S.votes._join = S.votes._join || {})[n] = n;
-        store.vote("_join", n, n).catch(() => {});
+        save(() => store.vote("_join", n, n));
         render();
       } }, n)))
     );
@@ -478,7 +487,7 @@ function build() {
     if (isHost()) { bar.hidden = false; bar.append(h("button", { class: "quiet", type: "button", onclick: async e => {
       if (!armedReset) { armedReset = true; e.currentTarget.textContent = "Tap again to clear every vote"; return; }
       S = blank(); render();
-      try { await store.reset(); } catch (err) { offline = true; render(); }
+      await save(() => store.reset());
     } }, "Start over")); }
     confetti(15000);
     return;
@@ -604,10 +613,21 @@ function confetti(ms = 3200) {
 $("demo").hidden = LIVE;
 $("who").addEventListener("click", () => { me = null; render(); });
 let busy = false;
+let joining = false;
 async function tick() {
   if (busy) return; busy = true;
-  try { S = await store.load(); offline = false; } catch (e) { offline = true; }
+  const started = epoch;
+  try {
+    const fresh = await store.load(); offline = false;
+    if (!pending && started === epoch) S = fresh;
+  } catch (e) { offline = true; }
   busy = false; render();
+  // Re-announce this device if its "is here" mark is missing (e.g. after Start over).
+  if (me && !pending && !joining && !(S.votes._join || {})[me]) {
+    joining = true;
+    (S.votes._join = S.votes._join || {})[me] = me;
+    save(() => store.vote("_join", me, me)).finally(() => { joining = false; });
+  }
 }
 tick();
 setInterval(tick, LIVE ? 1500 : 1000);
